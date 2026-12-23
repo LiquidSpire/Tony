@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>sauromusic.com</title>
+  <style>
+    :root {
+      --bg: #030b05;
+      --screen: #061409;
+      --phosphor: #3cff7a;
+      --phosphor-dim: #1d8a42;
+      --phosphor-glow: rgba(60, 255, 122, 0.45);
+      --border: rgba(60, 255, 122, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--phosphor);
+      font-family: "Courier New", Courier, "Lucida Console", monospace;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background-image:
+        radial-gradient(circle at 50% 45%, #0c2613 0%, #030b05 70%);
+    }
+
+    /* CRT Monitor Frame */
+    .crt-shell {
+      position: relative;
+      width: 100%;
+      max-width: 1120px;
+      min-height: min(680px, calc(100dvh - 32px));
+      background: var(--screen);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      box-shadow:
+        0 0 0 4px #08180c,
+        0 0 40px rgba(60, 255, 122, 0.14),
+        inset 0 0 80px rgba(0, 0, 0, 0.85);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: text;
+    }
+
+    /* Global CRT Scanlines & Vignette */
+    .crt-shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.24) 3px,
+        rgba(0, 0, 0, 0.24) 4px
+      );
+      z-index: 10;
+    }
+
+    .crt-shell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse at center,
+        transparent 58%,
+        rgba(0, 0, 0, 0.55) 100%
+      );
+      z-index: 11;
+    }
+
+    /* Top Status Bar */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 22px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--phosphor-dim);
+      z-index: 2;
+    }
+
+    .topbar strong {
+      color: var(--phosphor);
+      text-shadow: 0 0 8px var(--phosphor-glow);
+    }
+
+    /* Main Split Grid */
+    .main-grid {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 24px;
+      padding: 26px 28px 20px;
+      align-items: center;
+    }
+
+    /* Left: Matrix ASCII Portrait Viewport */
+    .portrait-panel {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-height: 500px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: radial-gradient(circle at 50% 48%, #0a2412 0%, #020804 76%);
+      box-shadow: inset 0 0 42px rgba(60, 255, 122, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: default;
+    }
+
+    canvas#asciiCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      position: relative;
+      z-index: 1;
+    }
+
+    .scan-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 18%;
+      background: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(60, 255, 122, 0.14) 50%,
+        rgba(145, 255, 180, 0.28) 85%,
+        transparent 100%
+      );
+      mix-blend-mode: screen;
+      animation: scanSweep 8s linear infinite;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    @keyframes scanSweep {
+      0% { top: -22%; opacity: 0; }
+      7% { opacity: 0.9; }
+      63% { opacity: 0.9; }
+      70% { top: 105%; opacity: 0; }
+      100% { top: 105%; opacity: 0; }
+    }
+
+    .portrait-label {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--phosphor);
+      text-shadow: 0 0 6px var(--phosphor-glow);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .portrait-status {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--phosphor-dim);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .replay-btn {
+      position: absolute;
+      bottom: 10px;
+      right: 12px;
+      z-index: 5;
+      background: rgba(6, 20, 9, 0.85);
+      border: 1px solid var(--border);
+      color: var(--phosphor-dim);
+      font-family: inherit;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .replay-btn:hover {
+      color: var(--phosphor);
+      border-color: var(--phosphor);
+      box-shadow: 0 0 8px var(--phosphor-glow);
+    }
+
+    /* Corner Brackets */
+    .corner {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: var(--phosphor);
+      border-style: solid;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .tl { top: 4px; left: 4px; border-width: 2px 0 0 2px; }
+    .tr { top: 4px; right: 4px; border-width: 2px 2px 0 0; }
+    .bl { bottom: 4px; left: 4px; border-width: 0 0 2px 2px; }
+    .br { bottom: 4px; right: 4px; border-width: 0 2px 2px 0; }
+
+    /* Right: Blocky NICO + Terminal */
+    .terminal-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      height: 100%;
+      justify-content: center;
+    }
+
+    .ascii-banner {
+      font-size: clamp(9px, 1.35vw, 13px);
+      line-height: 1.05;
+      color: var(--phosphor);
+      text-shadow: 0 0 12px var(--phosphor-glow);
+      white-space: pre;
+      font-weight: bold;
+      letter-spacing: 0.02em;
+      user-select: none;
+    }
+
+    .divider {
+      border: 0;
+      border-top: 1px dashed var(--border);
+    }
+
+    .boot-text {
+      font-size: clamp(13px, 1.2vw, 15px);
+      line-height: 1.65;
+      text-shadow: 0 0 7px var(--phosphor-glow);
+      min-height: 6.6em;
+    }
+
+    .boot-text .dim {
+      color: var(--phosphor-dim);
+      text-shadow: none;
+    }
+
+    .boot-line {
+      min-height: 1.65em;
+    }
+
+    /* Blink animation for // BOOT COMPLETE */
+    .boot-blink {
+      animation: bootBlink 0.45s steps(1) 4;
+    }
+
+    @keyframes bootBlink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    /* Typing box hidden until boot sequence completes */
+    .typer-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(6px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .typer-wrapper.is-ready {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .typer-area {
+      min-height: 120px;
+      max-height: 190px;
+      overflow-y: auto;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 4px;
+      font-size: clamp(15px, 1.4vw, 18px);
+      line-height: 1.5;
+      word-break: break-word;
+      text-shadow: 0 0 9px var(--phosphor-glow);
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 10px;
+      height: 1.1em;
+      background: var(--phosphor);
+      vertical-align: text-bottom;
+      margin-left: 2px;
+      box-shadow: 0 0 10px var(--phosphor-glow);
+      animation: blink 1s steps(1) infinite;
+    }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .type-hint {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--phosphor-dim);
+      text-transform: uppercase;
+    }
+
+    #hiddenInput {
+      position: fixed;
+      top: -100px;
+      left: -100px;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+
+    .footer {
+      position: relative;
+      z-index: 2;
+      padding: 10px 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--phosphor-dim);
+      text-transform: uppercase;
+    }
+
+    /* Mobile Stacked Layout */
+    @media (max-width: 820px) {
+      body {
+        padding: 8px;
+        align-items: stretch;
+      }
+
+      .crt-shell {
+        min-height: calc(100dvh - 16px);
+        border-radius: 14px;
+      }
+
+      .main-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+        padding: 16px;
+        align-content: start;
+      }
+
+      .terminal-panel {
+        display: contents;
+      }
+
+      .ascii-banner {
+        order: 1;
+        text-align: center;
+        font-size: clamp(7px, 2.5vw, 11px);
+      }
+
+      .portrait-panel {
+        order: 2;
+        max-height: 310px;
+        aspect-ratio: 1 / 1;
+        margin: 0 auto;
+      }
+
+      .divider { order: 3; }
+
+      .boot-text {
+        order: 4;
+        font-size: 13px;
+      }
+
+      .typer-wrapper {
+        order: 5;
+      }
+
+      .typer-area {
+        min-height: 100px;
+        font-size: 15px;
+      }
+
+      .type-hint {
+        text-align: center;
+      }
+
+      .footer {
+        flex-direction: column;
+        gap: 4px;
+        text-align: center;
+        font-size: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <input id="hiddenInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type anything" />
+
+  <div class="crt-shell" id="shell">
+    <div class="topbar">
+      <span><strong>sauromusic.com</strong> // online</span>
+      <span>[ASCII_MATRIX_V1.0]</span>
+    </div>
+
+    <div class="main-grid">
+      <div class="portrait-panel" id="portraitPanel">
+        <span class="corner tl"></span>
+        <span class="corner tr"></span>
+        <span class="corner bl"></span>
+        <span class="corner br"></span>
+        <span class="portrait-label">[ ASCII_PORTRAIT: TONY_SAURO ]</span>
+        <span class="portrait-status" id="portraitStatus">DECODING...</span>
+
+        <canvas id="asciiCanvas"></canvas>
+        <div class="scan-bar"></div>
+
+        <button class="replay-btn" id="replayBtn" type="button">REPLAY</button>
+      </div>
+
+      <div class="terminal-panel">
+        <pre class="ascii-banner" aria-label="TONY">████████╗ ██████╗ ███╗   ██╗██╗   ██╗
+╚══██╔══╝██╔═══██╗████╗  ██║╚██╗ ██╔╝
+   ██║   ██║   ██║██╔██╗ ██║ ╚████╔╝ 
+   ██║   ██║   ██║██║╚██╗██║  ╚██╔╝  
+   ██║   ╚██████╔╝██║ ╚████║   ██║   
+   ╚═╝    ╚═════╝ ╚═╝  ╚═══╝   ╚═╝   </pre>
+
+        <hr class="divider" />
+
+        <div class="boot-text">
+          <div class="dim">TONY SAURO OS v1.0.9 <span id="bootStatus">// BOOT COMPLETE</span></div>
+          <div class="boot-line" id="bootLine1"></div>
+          <div class="boot-line" id="bootLine2"></div>
+          <div class="boot-line" id="bootLine3"></div>
+        </div>
+
+        <div class="typer-wrapper" id="typerWrapper">
+          <div class="typer-area" id="typerArea">
+            <span>&gt; </span><span id="typedOutput"></span><span class="cursor"></span>
+          </div>
+          <div class="type-hint">Start typing anything (or tap here on mobile)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>© 2026 Tony Sauro</span>
+      <span>sauromusic.com // placeholder</span>
+    </div>
+  </div>
+
+  <script>
+    // ---- 1. True Embedded ASCII Portrait (Zero External Images) ----
+    const ASCII_ART = [
+      "                                     .                                    ",
+      "                               .:--=+#*===------=.                        ",
+      "                       :=:--=+++====-::-----==+=*+=:                      ",
+      "                     .=#*=++-:..::...:::-++--::.:==++=---                 ",
+      "                   .==+-...:-====-::::--:.::..:---..:=+##+.               ",
+      "                .-++-+-::...:++:   .::.....=---::::::::+=+*=:....         ",
+      "                +#-::-.    :.  :----:.:::--*%==--::..  : .-*+++#%         ",
+      "                *-..: :  .:. ..:*+.... .::--:-::--::::=-:-:=-.:-*=        ",
+      "              .*+.--  : ::..:.:: :    .:..: .-....:--=+=:..:.:::=*:       ",
+      "            :=+=::+:..+*:..  ..  .: ..   :   :+----::..:- :-:. .-=++:     ",
+      "         :=+==-:..: ..--.. .-::-==#+==-+*::...+=:-::---:-*#-....==-#=     ",
+      "        :%=:==::.---:.-..:=%+++=--=----=*++-:. ..  ..:::-+-..:-=%+:+.     ",
+      "        +- -- .:+#:::-*:. ++-.::---+----=+==+++=+=---::-=:--..:.--=#      ",
+      "       -+:--.:::--:..-:- -+.=-----=++===+**=====*%+++++#+=+#+-..:+=#:     ",
+      "       *=:::.. .: -::- .-*--=+:-:::-+--++=*=====-+=--=-+===++++-:=--*     ",
+      "      ++:+*:. .=. .--:..##-:.-:::--:=++====+=====++=====+--=+=@*.:--#*    ",
+      "     -%-.+= . :-.:.+*::.++:---=:---==#+++++%*+++++*+====*==-+=*@-.+#-:    ",
+      "     -+ :-..  :   :-::. -+..:-*+=----=+===***+++++#*++++%*==+*=#%::*=     ",
+      "     .+.:: :  : .: :  ::-+.:---=::::--+-++==*=====++====*++==***%+:=#     ",
+      "     .*::: .:....  :   .=#--.::=------*#+===++====++====+==+===*%%:=#=    ",
+      "     .*:.:  :=:.  --...:*#:.::-=*====++*=+++*%+++++*=+++#+=+**-=#@=-*=    ",
+      "      *-::..-#:...=:  -+::::---:=====-:==-=++*++++*%*+++#*+=+*++#%=-*     ",
+      "      %=:.  -:.:. . .++:.:=-:::=*#*+++++##*+==+=++++++==+=======*%+=*     ",
+      "      +=.. :..  ..-=+-..:--:.=++-::-:---+***#*#*+==*==+++++*%#++#@*+=     ",
+      "      -=:.: ..   .*#:..:-::**+==**+==--:   :-=#*=++*+++*@#*++---=+%*.     ",
+      "      :+-=  .. :..*-:-=-::+%#+====*+++====---++=--=+==-+*=:.:-=+*+##      ",
+      "      -%%#=:--.  :+:.:=---*===----+++++=+--:.++-+==*==+++-=+++**#*#%      ",
+      "     =%**+***=  .:+..::.-+-.:::++=*#*###+=---:.-+==*=+*+---=+++++=%#      ",
+      "     #*--#+=*#-..=+.:-:.:-:--=-++====*=*+*+:=: :++*#**+====*#*%#+*%*      ",
+      "    :*:-==++--+=.*=:-+-:+=::==*++%=::+=@**++--::+*+###-=+*+--*+*+#%+      ",
+      "    +*-=+-:+#:*-.=-.:-:.==-==--+#@%*++%@%**@+*=:-==**####%*-:=*@#+%+      ",
+      "    **-*+=+-#-+=:+-..-.:=*==---==-*%#*#+++**=--=:++*##@**#%###@@###*      ",
+      "    :#=*=--:+*==.#=::+-::-=====-:-----=-=+*==-=*:+++#*@+=-=+*++***#%      ",
+      "     ***=-:--*-+ #+::--.::=++===+====+*+*+=*=-----==*+%#**===--++**@:     ",
+      "     =#++-:.-*=*.=+...:-:=-:-=**++***+##++==---=+:==+*#@+#++*+++*+*%-     ",
+      "     .%*++=-=++*-.+:.:.=*-:::====+*+++++=++==+-==-+++#*@%==+*#*#*#=%=     ",
+      "      =#=-++*+**- =+:-:-:-=--=:-=++==+=**+=+#+-=+:--+##*@*++*++*=++%*     ",
+      "       -#--++=+*=.=@=:.:..:=*===-*+++++++=-++++==-++*##+@@=*#++*==*%#     ",
+      "        :#+:---*+.-++:--...:-----*===--+=++#==+++=-+=+*+%@+-=++#*=#@-     ",
+      "         :**-=-*#.::==-=::.-:::::=-:-=++====*=+++++=-=*###=+-:-+==*%.     ",
+      "           -#####..:.+*..:-+:----+=+++%**#+-==.-::=-+*++*#+**--=:=*#      ",
+      "            .*#=+--:::#+-.:=-+=--+*+:---:-::  ...:.=::.:-+*#*+==-+@*      ",
+      "             -%=+=.=:.:-+=-----:=*::=-:::==-::=*=-:-:==-+-:--++-=#@=      ",
+      "              #=+* ....: -+#--==%=.++-++++*++++*++*++*#*#*++-=#-+#%-      ",
+      "              +*+%..:. :. :*+=+=*-:=+==**#%@@@%%%%@%%%@#:===:+#*@**.      ",
+      "              +*=*-.+. .. :.-+=-=*-*=*++*+%#%@@@@@@@@@@*=**=-++%**-       ",
+      "              +*=-+ -:..:: ::.++=+-*+=+++++==+*%%%###=++**#+*+%==#        ",
+      "              =+-:+=..  =-  :  #%:-:+++*+***+#**###****%#**:*%=:#=        ",
+      "              ++-:-#- : :-:.: .-=.-:+*++=--+##***##**#*#*#=-=+-*+         ",
+      "              #*=.:=*=::. :.==. ::..=%*====--=:-=++--=++#%--:-#+          ",
+      "             .#==:.::=++:.--:=..:-.::==+++*-:-::.:.:-=***=:==+*           ",
+      "             =*-::---.:=*=.: .. -+:. :--+%*+=*--=*=:++*%--.++#.           ",
+      "            -%=-:..:==  -++:.-....:...-:+===--.--=--:-=+-=--*.            ",
+      "           +#++=....-+-: .:++==.  . .:==:..----:.--:--=:-*-*:             ",
+      "         -**---+. ..-:-::...=+=-. .: .+-.-:=*-:::--::-*---#:              ",
+      "      :=+*+::.::::..-.::.::-. :=+=:::. .:..=+-:-:==:--=-.*=               ",
+      "   .-++=-:-. :: .:::-..:: ..--. :++=+-. .. . ..  :... -+=:                ",
+      "   *+-:....::: ..  =+:..::..::... .:-+*===+-:..::====**:                  ",
+      "    +.....::=:.....-::-:.-..-.. ..:-..-::-==+++##*+*@=                    ",
+      "    .+..:--:.:-:...-...:::==....    =-.... :..:==::*%#+-                  ",
+      "     :*=:......--.::......-#-::..   :.:...:-.-----+##++*#=                ",
+      "      .==........-+:......::--::::..:  :. -:--:=-=*=*+:-=#:               ",
+      "        :+=.....:----:....-:.::..::--:::--=---=+-=--++=--*:               ",
+      "          -+-..--...:---::-...:-...-:::::=+---=-=--+=:-==*:               ",
+      "            =+=:..:.::::-+=::..:-..-...::=-:::==-:=*-:::=#.               ",
+      "             :===:...::::=:----:-=--:::::=::::++==--=-:-*.                ",
+      "                :==-:.::=::::::---#*-----=---=%=-:::-=-*:                 ",
+      "                  .-==---.::::::::====--=+---===::::-=*:                  ",
+      "                     :=*===-::::::=::-=-:=:-=-:=-:=++-                    ",
+      "                        .:-=====--=:::-=-=-=--==*+=.                      ",
+      "                              .:-=+=====+*#+===-:                         ",
+      "                                       ....                               "
+    ];
+
+    const ROWS = ASCII_ART.length;
+    const COLS = ASCII_ART[0].length;
+    const MATRIX_CHARS = "01アイウエオカキクケコサシスセソタチツテト#@%*=+:;.";
+
+    const canvas = document.getElementById("asciiCanvas");
+    const ctx = canvas.getContext("2d");
+    const portraitPanel = document.getElementById("portraitPanel");
+    const portraitStatus = document.getElementById("portraitStatus");
+    const replayBtn = document.getElementById("replayBtn");
+
+    let width = 400;
+    let height = 400;
+    let fontSize = 8;
+    let charW = 5;
+    let lineH = 7;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    function resize() {
+      const rect = portraitPanel.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Fit ASCII block nicely inside panel with padding
+      const padX = width * 0.08;
+      const padY = height * 0.11;
+      const availW = width - padX * 2;
+      const availH = height - padY * 2;
+
+      fontSize = Math.min(availH / (ROWS * 0.96), availW / (COLS * 0.61));
+      charW = fontSize * 0.61;
+      lineH = fontSize * 0.96;
+
+      offsetX = (width - COLS * charW) * 0.5;
+      offsetY = (height - ROWS * lineH) * 0.5 + lineH * 0.5;
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    // Build Matrix column rain & target lock-in schedule + indefinite ambient streams
+    let colDrops = [];
+    let ambientDrops = [];
+    let settled = [];
+    let frameCount = 0;
+    let allSettled = false;
+
+    function spawnAmbientDrop(randomStartY = false) {
+      // Favor outer margins & occasional subtle inner passes so the portrait stays crisp
+      const onLeft = Math.random() < 0.5;
+      let col;
+      if (Math.random() < 0.68) {
+        col = onLeft
+          ? Math.floor(Math.random() * 13)
+          : COLS - 1 - Math.floor(Math.random() * 13);
+      } else {
+        col = Math.floor(Math.random() * COLS);
+      }
+      const trail = 6 + Math.floor(Math.random() * 9);
+      return {
+        x: col,
+        y: randomStartY ? Math.random() * ROWS : -Math.random() * 18 - trail,
+        speed: 0.22 + Math.random() * 0.32,
+        trail,
+        alpha: Math.random() < 0.68 ? 0.55 : 0.26
+      };
+    }
+
+    function initMatrixRain() {
+      colDrops = [];
+      ambientDrops = Array.from({ length: 12 }, () => spawnAmbientDrop(true));
+      settled = Array.from({ length: ROWS }, () => new Array(COLS).fill(false));
+      frameCount = 0;
+      allSettled = false;
+      portraitStatus.textContent = "DECODING...";
+
+      for (let x = 0; x < COLS; x++) {
+        colDrops.push({
+          y: -Math.random() * ROWS * 0.95 - 2,
+          speed: 0.42 + Math.random() * 0.62,
+          trail: 6 + Math.floor(Math.random() * 10),
+          done: false
+        });
+      }
+    }
+
+    initMatrixRain();
+
+    replayBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      initMatrixRain();
+    });
+
+    function drawMatrixASCII() {
+      ctx.clearRect(0, 0, width, height);
+      ctx.font = `bold ${fontSize.toFixed(1)}px "Courier New", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      frameCount++;
+      let remaining = 0;
+
+      // Update drops & lock characters in place as the falling head sweeps past
+      for (let x = 0; x < COLS; x++) {
+        const drop = colDrops[x];
+        if (!drop.done) {
+          drop.y += drop.speed;
+          const headY = Math.floor(drop.y);
+
+          // Lock every row above the drop head into the true ASCII art
+          for (let y = 0; y <= Math.min(ROWS - 1, headY); y++) {
+            settled[y][x] = true;
+          }
+
+          if (drop.y - drop.trail > ROWS) {
+            drop.done = true;
+          } else {
+            remaining++;
+          }
+        }
+      }
+
+      if (remaining === 0 && !allSettled) {
+        allSettled = true;
+        portraitStatus.textContent = "LOCKED";
+      }
+
+      // Render settled ASCII portrait characters
+      for (let y = 0; y < ROWS; y++) {
+        const rowStr = ASCII_ART[y];
+        const py = offsetY + y * lineH;
+        for (let x = 0; x < COLS; x++) {
+          const ch = rowStr[x];
+          if (ch === " ") continue;
+          if (!settled[y][x]) continue;
+
+          const px = offsetX + x * charW + charW * 0.5;
+          // Brighter phosphor for denser ASCII glyphs
+          const isBright = ch === "@" || ch === "#" || ch === "%";
+          const isMid = ch === "*" || ch === "+" || ch === "=";
+
+          if (isBright) {
+            ctx.fillStyle = "rgba(185, 255, 206, 0.98)";
+          } else if (isMid) {
+            ctx.fillStyle = "rgba(60, 255, 122, 0.92)";
+          } else {
+            ctx.fillStyle = "rgba(38, 195, 92, 0.78)";
+          }
+          ctx.fillText(ch, px, py);
+        }
+      }
+
+      // Render active falling Matrix rain trails (initial decode pass)
+      for (let x = 0; x < COLS; x++) {
+        const drop = colDrops[x];
+        if (drop.done) continue;
+        const headY = Math.floor(drop.y);
+        const px = offsetX + x * charW + charW * 0.5;
+
+        for (let t = 0; t < drop.trail; t++) {
+          const ry = headY - t;
+          if (ry < 0 || ry >= ROWS) continue;
+          const py = offsetY + ry * lineH;
+          const randCh = MATRIX_CHARS[(frameCount + x * 7 + ry * 13) % MATRIX_CHARS.length];
+
+          if (t === 0) {
+            ctx.fillStyle = "#e6ffed";
+          } else {
+            const fade = Math.max(0.08, 1 - t / drop.trail);
+            ctx.fillStyle = `rgba(60, 255, 122, ${(fade * 0.85).toFixed(2)})`;
+          }
+          ctx.fillText(randCh, px, py);
+        }
+      }
+
+      // Render indefinite ambient Matrix streams alongside & after portrait loads
+      for (let i = 0; i < ambientDrops.length; i++) {
+        const d = ambientDrops[i];
+        d.y += d.speed;
+        const headY = Math.floor(d.y);
+        const px = offsetX + d.x * charW + charW * 0.5;
+
+        for (let t = 0; t < d.trail; t++) {
+          const ry = headY - t;
+          if (ry < 0 || ry >= ROWS) continue;
+          const py = offsetY + ry * lineH;
+          const randCh = MATRIX_CHARS[(Math.floor(frameCount * 0.5) + d.x * 11 + ry * 17 + i * 5) % MATRIX_CHARS.length];
+
+          if (t === 0) {
+            ctx.fillStyle = `rgba(215, 255, 228, ${Math.min(0.95, d.alpha + 0.25).toFixed(2)})`;
+          } else {
+            const fade = Math.max(0.04, 1 - t / d.trail);
+            ctx.fillStyle = `rgba(60, 255, 122, ${(fade * d.alpha).toFixed(2)})`;
+          }
+          ctx.fillText(randCh, px, py);
+        }
+
+        if (d.y - d.trail > ROWS) {
+          ambientDrops[i] = spawnAmbientDrop(false);
+        }
+      }
+
+      requestAnimationFrame(drawMatrixASCII);
+    }
+
+    drawMatrixASCII();
+
+    // ---- 2. Boot sequence: blink // BOOT COMPLETE, scroll lines, then show typing box ----
+    const bootStatus = document.getElementById("bootStatus");
+    const typerWrapper = document.getElementById("typerWrapper");
+    const bootLines = [
+      { el: document.getElementById("bootLine1"), text: "> Initializing sauromusic.com..." },
+      { el: document.getElementById("bootLine2"), text: "> Status: Under Construction" },
+      { el: document.getElementById("bootLine3"), text: "> Owner: Tony Sauro" }
+    ];
+
+    let typerReady = false;
+
+    function typeLine(el, text, speed = 34) {
+      return new Promise((resolve) => {
+        let i = 0;
+        const timer = setInterval(() => {
+          el.textContent += text[i];
+          i++;
+          if (i >= text.length) {
+            clearInterval(timer);
+            resolve();
+          }
+        }, speed);
+      });
+    }
+
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    async function runBootSequence() {
+      bootStatus.classList.add("boot-blink");
+      await wait(1950);
+      bootStatus.classList.remove("boot-blink");
+      bootStatus.style.opacity = "1";
+
+      for (const line of bootLines) {
+        await typeLine(line.el, line.text, 32);
+        await wait(260);
+      }
+
+      await wait(200);
+      typerWrapper.classList.add("is-ready");
+      typerReady = true;
+    }
+
+    window.addEventListener("DOMContentLoaded", runBootSequence);
+
+    // ---- 3. "nico sauro " infinite typer regardless of key pressed ----
+    const phrase = "tony sauro ";
+    let charIndex = 0;
+    const typedOutput = document.getElementById("typedOutput");
+    const typerArea = document.getElementById("typerArea");
+    const hiddenInput = document.getElementById("hiddenInput");
+    const shell = document.getElementById("shell");
+
+    function appendNextChar() {
+      if (!typerReady) return;
+      typedOutput.textContent += phrase[charIndex];
+      charIndex = (charIndex + 1) % phrase.length;
+      typerArea.scrollTop = typerArea.scrollHeight;
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!typerReady) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Shift" || e.key === "CapsLock" || e.key === "Tab" || e.key === "Escape") return;
+      if (e.key === "Backspace" || e.key.length === 1 || e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        appendNextChar();
+      }
+    });
+
+    hiddenInput.addEventListener("input", () => {
+      if (hiddenInput.value.length > 0) {
+        appendNextChar();
+        hiddenInput.value = "";
+      }
+    });
+
+    shell.addEventListener("click", (e) => {
+      if (!typerReady) return;
+      if (e.target.closest("#portraitPanel")) return;
+      hiddenInput.focus();
+    });
+  </script>
+</body>
+</html>
